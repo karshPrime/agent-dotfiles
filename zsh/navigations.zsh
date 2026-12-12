@@ -12,29 +12,42 @@ count() {
     ls -- "${1:-.}" | wc -l | tr -d ' '
 }
 
-# Function to run fzf with dynamic preview position
-gt() {
-    local dynamic_fzf() {
-        local term_width=$(tput cols)
+# Picks a subdirectory of the current one with fzf
+_cd_pick() {
+    local layout=(--height=40% --preview-window=right:50%:wrap)
+    (( COLUMNS < 150 )) && layout=(--height=85% --preview-window=down:70%:wrap)
 
-        if [ "$term_width" -lt 150 ]; then
-            fzf --height=85% --border=rounded \
-                --preview-window=down:70%:wrap \
-                --preview="eza -T --color=always --icons=always -L 1 "$dir/{}""
-        else
-            fzf --height=40% --border=rounded \
-                --preview-window=right:50%:wrap \
-                --preview="eza -T --color=always --icons=always -L 1 "$dir/{}""
-        fi
-    }
+    find -L . -maxdepth 1 -mindepth 1 \( -type d -o -type l \) -not -path '*/.*' |
+        grep -o -E "[^/]*$" |
+        sort |
+        fzf --border=rounded $layout \
+            --preview="eza -T --color=always --icons=always -L 1 {}"
+}
 
-    dir="${1:-.}"
-    cd "$dir/$(
-        find -L "$dir" -maxdepth 1 -mindepth 1 \( -type d -o -type l \) -not -path '*/.*' |
-            grep -o -E "[^/]*$" |
-            sort |
-            dynamic_fzf
-        )"
+# Jumps to stack entry N and moves it to the top, keeping the rest in order
+_cd_stack() {
+    local n=$1
+    (( n == 0 )) && return 0
+    if (( n > $#dirstack )); then
+        print -u2 "cd: no such entry in dir stack"
+        return 1
+    fi
+
+    local target=$dirstack[n]
+    dirstack[n]=()
+    builtin cd -- "$target"
+}
+
+# Bare cd opens the picker, cd -N jumps through the stack, the rest is builtin cd
+cd() {
+    if (( $# == 0 )); then
+        local pick
+        pick=$(_cd_pick) && [[ -n $pick ]] && builtin cd -- "$pick"
+    elif [[ $# == 1 && $1 == -<-> ]]; then
+        _cd_stack ${1#-}
+    else
+        builtin cd "$@"
+    fi
 }
 
 # A git alias runs in a child process and cannot cd, so the script prints the path instead
@@ -43,8 +56,4 @@ gw() {
     dir=$("$GISTS/git_fuzzy.sh" worktree_switch "$@") && [[ -n $dir ]] && cd -- "$dir"
 }
 
-alias p="gt ~/Projects"
-alias b="gt .."
-alias docs="gt ~/Documents"
-alias down="gt ~/Downloads"
 alias conf="cd $DOTFILES"
