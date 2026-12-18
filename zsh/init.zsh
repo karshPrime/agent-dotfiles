@@ -27,6 +27,8 @@ export GPG_TTY=$TTY     # $TTY is a zsh param: no fork, unlike $(tty)
 # Plugins
 # -dmp: deferred files never touch the prompt, so skip re-running precmd (a git status in a repo) after each
 source "$DOTFILES/zplugins/defer/zsh-defer.plugin.zsh"
+[[ -r "$DOTFILES/zplugins/zenith/zenith.zsh" ]] &&  # prompt on top, not deferred: the first prompt needs it
+    source "$DOTFILES/zplugins/zenith/zenith.zsh"
 zsh-defer -dmp source "$DOTFILES/zplugins/highlighting/zsh-syntax-highlighting.zsh"
 zsh-defer -dmp source "$DOTFILES/zplugins/devedit/devedit.zsh"
 
